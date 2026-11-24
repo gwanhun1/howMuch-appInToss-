@@ -87,3 +87,35 @@ curl -fsS http://127.0.0.1:18010/readyz
 Mac의 SSH 터널에서 `/readyz`와 Swagger에 접속했고, 서버에서 데모 로그인, 50,000원 기록 동일
 요청 두 번, 월별 통계 50,000원, API 재시작 뒤 기록 재조회를 확인했습니다.
 검증용 계정과 기록은 정리했으며 LogMe는 배포 전후 헬스 체크에서 HTTP 200을 반환했습니다.
+
+### OCI 콘솔 복구 중 외부 데모 시연
+
+OCI 인바운드 변경 없이 ngrok의 할당된 개발 도메인으로 가상 데이터 데모를 공개할
+수 있습니다. LogMe는 호스트 포트 8000을 사용합니다. 얼마냈지 FastAPI(8010) 앞에
+별도 데모 프록시(루프백 8011)를 두고 ngrok은 8011에만 연결합니다. 공개 경로는
+데모 로그인·기록·통계로 제한하고 세션 쿠키에는 Secure 속성을 적용합니다.
+`deploy/howmuch-demo-nginx.conf`의 `DEMO_HOST`에 할당 호스트를 적용합니다.
+서버의 기존 `PUBLIC_ORIGIN=http://127.0.0.1:8010`은 데모 프록시가 검증 후 변환합니다.
+
+기동 전후 LogMe의 `/health`와 얼마냈지의 `/readyz`를 확인합니다. 터널은 독립된
+`howmuch-demo-ngrok.service`에서 제한된 CPU·메모리로 실행합니다. 중단이 필요하면
+`sudo systemctl stop howmuch-demo-ngrok.service`로 외부 주소를 먼저 끊습니다.
+프록시까지 내리려면 데모 설정만 `/etc/nginx/conf.d/`에서 옮긴 뒤
+`sudo nginx -t && sudo systemctl reload nginx`를 실행합니다. 이 방식은 API나 DB
+컨테이너 재시작이나 DNS 변경을 요구하지 않습니다.
+
+ngrok 계정의 토큰은 VM에서 직접 입력하고, 파일 권한을 600으로 제한합니다.
+토큰과 계정에 할당된 HTTPS 주소가 준비되면 데모 프록시를 활성화하고 ngrok 요청 검사를
+끄는 상태로 서비스만 시작합니다. Flutter의 임시 테스트 빌드는 아래 두 옵션을 사용합니다.
+
+~~~sh
+flutter run --dart-define=HOWMUCH_API_DEMO=true \
+  --dart-define=HOWMUCH_API_URL=https://ASSIGNED_NGROK_HOST
+~~~
+
+터널 주소에서 로그인과 가상 기록 저장을 확인한 뒤 LogMe 응답을 다시 확인합니다.
+장기 배포용으로 등록한 원스토어 APK는 별도의 공개 도메인 설정을 사용합니다.
+
+Android 설치 파일을 별도로 만들 때는 `HOWMUCH_ANDROID_DEMO=1`을 빌드 환경에
+지정합니다. 데모 패키지는 `com.howmuchjournal.howmuch.demo`를 사용해 원스토어
+버전과 같은 기기에 설치할 수 있습니다.

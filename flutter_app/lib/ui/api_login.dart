@@ -12,10 +12,12 @@ class ApiLogin extends StatefulWidget {
     super.key,
     required this.address,
     this.origin,
+    this.demo = false,
     this.onReturnToLocal,
   });
   final String address;
   final String? origin;
+  final bool demo;
   final VoidCallback? onReturnToLocal;
 
   @override
@@ -30,7 +32,8 @@ class _ApiLoginState extends State<ApiLogin> {
   bool registering = false;
   bool consent = false;
 
-  bool get publicBuild => Uri.tryParse(widget.address)?.scheme == 'https';
+  bool get publicBuild =>
+      !widget.demo && Uri.tryParse(widget.address)?.scheme == 'https';
   Uri? get policy => Uri.tryParse(apiPrivacyUrl);
   bool get hasPolicy =>
       policy?.scheme == 'https' && (policy?.host.isNotEmpty ?? false);
@@ -188,7 +191,7 @@ class _ApiLoginState extends State<ApiLogin> {
                         title: const Text('개인정보 수집 및 이용에 동의해요 (필수)'),
                       ),
                     ],
-                    if (publicBuild && hasPolicy)
+                    if (hasPolicy)
                       TextButton(
                         onPressed: () async {
                           if (!await launchUrl(

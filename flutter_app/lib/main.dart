@@ -19,10 +19,15 @@ Future<void> main() async {
   });
   const address = String.fromEnvironment('HOWMUCH_API_URL');
   const origin = String.fromEnvironment('HOWMUCH_API_ORIGIN');
+  const demo = bool.fromEnvironment('HOWMUCH_API_DEMO');
   final cloudEnabled = Uri.tryParse(address)?.scheme == 'https';
   if (address.isNotEmpty && !cloudEnabled) {
     runApp(
-      const ApiLogin(address: address, origin: origin == '' ? null : origin),
+      const ApiLogin(
+        address: address,
+        origin: origin == '' ? null : origin,
+        demo: true,
+      ),
     );
     return;
   }
@@ -33,6 +38,7 @@ Future<void> main() async {
         repository: repository,
         cloudAddress: cloudEnabled ? address : null,
         cloudOrigin: origin.isEmpty ? null : origin,
+        demo: demo,
       ),
     );
   } catch (_) {
@@ -59,11 +65,13 @@ class _StorageApp extends StatefulWidget {
     required this.repository,
     required this.cloudAddress,
     required this.cloudOrigin,
+    required this.demo,
   });
 
   final SqliteRecordRepository repository;
   final String? cloudAddress;
   final String? cloudOrigin;
+  final bool demo;
 
   @override
   State<_StorageApp> createState() => _StorageAppState();
@@ -79,6 +87,7 @@ class _StorageAppState extends State<_StorageApp> {
       return ApiLogin(
         address: address,
         origin: widget.cloudOrigin,
+        demo: widget.demo,
         onReturnToLocal: () => setState(() => usingCloud = false),
       );
     }

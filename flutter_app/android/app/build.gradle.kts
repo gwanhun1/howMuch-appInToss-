@@ -6,6 +6,7 @@ plugins {
 
 val releaseKeystore = providers.environmentVariable("HOWMUCH_KEYSTORE")
 val releasePassword = providers.environmentVariable("HOWMUCH_KEYSTORE_PASSWORD")
+val demoPackage = providers.environmentVariable("HOWMUCH_ANDROID_DEMO").orNull == "1"
 
 android {
     signingConfigs {
@@ -45,6 +46,7 @@ android {
 
     buildTypes {
         release {
+            if (demoPackage) applicationIdSuffix = ".demo"
             signingConfig = signingConfigs.getByName("production")
         }
     }

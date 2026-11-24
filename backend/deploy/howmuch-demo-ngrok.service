@@ -1,0 +1,17 @@
+[Unit]
+Description=HowMuch temporary HTTPS demo tunnel
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/howmuch-fastapi/demo-tunnel
+EnvironmentFile=/home/ubuntu/howmuch-fastapi/demo-tunnel/endpoint.env
+ExecStart=/home/ubuntu/howmuch-fastapi/demo-tunnel/ngrok http http://127.0.0.1:8011 --url=${DEMO_URL} --inspect=false --config=/home/ubuntu/howmuch-fastapi/demo-tunnel/ngrok.yml
+Restart=on-failure
+RestartSec=10s
+MemoryMax=96M
+CPUQuota=20%
+NoNewPrivileges=true
+UMask=0077
