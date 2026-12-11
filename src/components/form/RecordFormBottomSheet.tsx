@@ -18,6 +18,7 @@ import { ProfileImageBottomSheet } from "../../features/friend/components/form/P
 import { FormAvatar } from "./FormAvatar";
 import { FormTypeSelector } from "./FormTypeSelector";
 import { FormAdditionalInfo } from "./FormAdditionalInfo";
+import { SavedRecordPicker } from "./SavedRecordPicker";
 
 type IconName = Parameters<typeof Asset.Icon>[0]["name"];
 
@@ -46,7 +47,7 @@ export function RecordFormBottomSheet({
   const selectedRecordId = useRecordStore((s) => s.selectedRecordId);
   const setCelebrating = useRecordStore((s) => s.setCelebrating);
   const currentMode = useRecordStore((s) => s.currentMode);
-  const recordsCount = useRecordStore((s) => s.records.length);
+  const records = useRecordStore((s) => s.records);
 
   const labels = MODE_LABELS[currentMode];
   const { openToast } = useToast();
@@ -129,6 +130,19 @@ export function RecordFormBottomSheet({
   const isTypeInvalid = showValidationError && currentRecord.type == null;
   const isAmountInvalid = showValidationError && currentRecord.amount <= 0;
 
+  const handlePrefill = (savedRecord: MoneyRecord) => {
+    setEditingRecord({
+      ...currentRecord,
+      name: savedRecord.name,
+      type: savedRecord.type ?? currentRecord.type,
+      amount: savedRecord.amount,
+      relation: savedRecord.relation,
+      profileIcon: savedRecord.profileIcon,
+    });
+    setShowValidationError(false);
+    openToast("저장된 내역을 채웠어요. 내용을 확인해 주세요");
+  };
+
   const handleSave = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
@@ -165,7 +179,7 @@ export function RecordFormBottomSheet({
     }
 
     const recordToSave = { ...currentRecord, name: currentRecord.name.trim() };
-    const wasFirst = isCreateMode && recordsCount === 0;
+    const wasFirst = isCreateMode && records.length === 0;
 
     try {
       if (isCreateMode) {
@@ -306,6 +320,11 @@ export function RecordFormBottomSheet({
               minWidth: 0,
             }}
           >
+            {open && isCreateMode && currentRecord.mode === "received" && records.length > 0 && (
+              <List>
+                <SavedRecordPicker records={records} onSelect={handlePrefill} />
+              </List>
+            )}
             <Spacing size={10} />
             <FormAvatar
               iconName={currentRecord.profileIcon}
