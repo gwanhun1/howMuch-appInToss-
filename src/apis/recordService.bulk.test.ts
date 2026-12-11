@@ -36,4 +36,15 @@ describe("축의금 일괄 저장 트랜잭션", () => {
     await expect(recordService.addRecords("test", Array.from({ length: 26 }, (_, i) => ({ ...record, id: String(i) })))).rejects.toThrow();
     expect(transaction.get).not.toHaveBeenCalled();
   });
+
+  it("CSV는 날짜 없는 보낸 조의금도 일괄 저장하며 같은 ID 재시도는 중복 집계하지 않는다", async () => {
+    const { recordService } = await import("./recordService");
+    const [wedding] = toWeddingRecords([{ id: "1", name: "민수", amount: "100000", relation: "친구" }], "2026-10-04");
+    const records = [wedding, { ...wedding, id: "2", type: "조의금", mode: "paid", date: "" } as const];
+    await expect(recordService.addRecords("test", records)).rejects.toThrow();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(recordService.addRecords("test", records, "csv_import"))
+        .resolves.toEqual({ totalPaid: 150000, totalReceived: 100000 });
+    }
+  });
 });

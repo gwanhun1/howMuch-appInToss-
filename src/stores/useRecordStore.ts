@@ -1,7 +1,7 @@
 import { create, type StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
 import type { DocumentSnapshot } from "firebase/firestore/lite";
-import type { GuidedRecordDraft, MoneyRecord, RecordMode, RecordType } from "../types/record";
+import type { GuidedRecordDraft, MoneyRecord, RecordBatchSaveMethod, RecordMode, RecordType } from "../types/record";
 import type { UserMetadata } from "../apis/recordService";
 import { applyRecordDelta } from "../utils/recordTotals";
 import { trackRecordSaved } from "@/apis/growthAnalytics";
@@ -33,7 +33,7 @@ interface RecordSlice {
   initializeStore: () => Promise<void>;
   fetchMoreRecords: () => Promise<void>;
   addRecord: (record: MoneyRecord) => Promise<void>;
-  addRecords: (records: MoneyRecord[]) => Promise<void>;
+  addRecords: (records: MoneyRecord[], method?: RecordBatchSaveMethod) => Promise<void>;
   updateRecord: (id: string, updates: Partial<MoneyRecord>) => Promise<void>;
   removeRecord: (id: string) => Promise<void>;
   setUserIdentifier: (id: string) => void;
@@ -173,12 +173,12 @@ const createRecordSlice: StateCreator<
     }
   },
 
-  addRecords: async (records) => {
+  addRecords: async (records, method = "wedding_ledger") => {
     const { userIdentifier, isLoading, error, records: previousRecords } = get();
     if (!userIdentifier || isLoading || error) throw new Error("기록 연결 후 저장할 수 있어요.");
     const newRecords = records.map((r) => ({ ...r, createdAt: r.createdAt ?? new Date().toISOString() }));
     const service = await loadRecordService();
-    const totals = await service.addRecords(userIdentifier, newRecords);
+    const totals = await service.addRecords(userIdentifier, newRecords, method);
     // 요청 중 화면이 바뀌어도 현재 목록에 병합하고, 실패 시에는 기존 목록을 건드리지 않습니다.
     if (get().userIdentifier !== userIdentifier) throw new Error("사용자 연결이 변경됐어요. 다시 접속해주세요.");
     set((state) => {
@@ -187,7 +187,7 @@ const createRecordSlice: StateCreator<
       return { records: [...merged.values()], ...totals };
     });
     if (newRecords.some((record) => !previousRecords.some((previous) => previous.id === record.id))) {
-      void trackRecordSaved("wedding_ledger");
+      void trackRecordSaved(method);
     }
   },
 

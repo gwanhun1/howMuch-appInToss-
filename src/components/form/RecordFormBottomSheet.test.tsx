@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TDSMobileAITProvider } from "@toss/tds-mobile-ait";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AmountInputPage } from "../../pages/AmountInputPage";
 import { useRecordStore } from "../../stores/useRecordStore";
 import type { MoneyRecord } from "../../types/record";
@@ -53,8 +53,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("받은 마음 내역 불러오기", () => {
-  it("이름으로 과거 내역을 찾아 초안을 채우고, 수정한 값으로 새 기록을 저장한다", async () => {
+beforeEach(() => {
     vi.stubGlobal("__appsInTossConstants", {
       safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     });
@@ -70,6 +69,10 @@ describe("받은 마음 내역 불러오기", () => {
       unobserve() {}
       disconnect() {}
     });
+});
+
+describe("받은 마음 내역 불러오기", () => {
+  it("이름으로 과거 내역을 찾아 초안을 채우고, 수정한 값으로 새 기록을 저장한다", async () => {
     const addRecord = vi.fn<(record: MoneyRecord) => Promise<void>>().mockResolvedValue(undefined);
     useRecordStore.setState({
       currentMode: "received",
@@ -127,5 +130,42 @@ describe("받은 마음 내역 불러오기", () => {
       }));
       expect(useRecordStore.getState().records[0]).toBe(source);
     });
+  });
+});
+
+describe("기록 추가 CSV 불러오기", () => {
+  it("보낸 돈 CSV의 두 기록을 채우고, 행을 오가며 수정한 내용을 한 번에 저장한다", async () => {
+    const addRecords = vi.fn().mockResolvedValue(undefined);
+    useRecordStore.setState({ currentMode: "paid", addRecords });
+    useRecordStore.getState().startAddingRecord();
+    render(<TDSMobileAITProvider><RecordFormFlow /></TDSMobileAITProvider>);
+
+    fireEvent.click(await screen.findByText("CSV 파일로 불러오기"));
+    const csv = '\uFEFF이름,금액,카테고리,관계,날짜\r\n김민수,"100,000",축의금,학교 동기,2026-10-01\r\n이지수,50000,조의금,,';
+    const bytes = new TextEncoder().encode(csv);
+    const file = Object.assign(new File([csv], "경조사.csv", { type: "text/csv" }), {
+      arrayBuffer: async () => bytes.buffer,
+    });
+    fireEvent.change(screen.getByLabelText("CSV 기록 파일"), { target: { files: [file] } });
+
+    const name = await screen.findByDisplayValue("김민수");
+    expect(screen.getByDisplayValue("학교 동기")).toBeTruthy();
+    expect(screen.getByDisplayValue("2026-10-01")).toBeTruthy();
+    expect(addRecords).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: "김민수 가족" } });
+    const select = screen.getByLabelText<HTMLSelectElement>("확인할 기록");
+    const [first, second] = Array.from(select.options);
+    fireEvent.change(select, { target: { value: second.value } });
+    expect(screen.getByDisplayValue("이지수")).toBeTruthy();
+    fireEvent.click(screen.getByText("50,000원"));
+    fireEvent.click(await screen.findByRole("button", { name: "15만" }));
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    fireEvent.change(screen.getByLabelText("확인할 기록"), { target: { value: first.value } });
+    expect(screen.getByDisplayValue("김민수 가족")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "2개 기록 저장" }));
+    await waitFor(() => expect(addRecords).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ mode: "paid", name: "김민수 가족", amount: 100000, type: "축의금" }),
+      expect.objectContaining({ mode: "paid", name: "이지수", amount: 150000, type: "조의금" }),
+    ], "csv_import"));
   });
 });

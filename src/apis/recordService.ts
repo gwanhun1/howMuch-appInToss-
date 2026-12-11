@@ -15,8 +15,10 @@ import {
   getTossUserIdentifier,
 } from "@/utils/toss";
 import { isValidRecordDate, MAX_WEDDING_GUESTS } from "./weddingLedger";
+import { MAX_RECORD_AMOUNT } from "./budgetCalculator";
+import { isRecordType } from "@/constants/category";
 import { applyRecordDelta, type RecordTotals } from "@/utils/recordTotals";
-import type { MoneyRecord } from "../types/record";
+import type { MoneyRecord, RecordBatchSaveMethod } from "../types/record";
 import { withRequestTimeout, RequestTimeoutError } from "../utils/requestTimeout";
 
 let anonymousSignIn: Promise<UserCredential> | null = null;
@@ -295,13 +297,20 @@ export const recordService = {
   },
 
   /** 같은 기록 ID의 재요청은 기존 값을 대체해 합계가 중복 증가하지 않습니다. */
-  async addRecords(uid: string, records: MoneyRecord[]): Promise<RecordTotals> {
+  async addRecords(uid: string, records: MoneyRecord[], method: RecordBatchSaveMethod = "wedding_ledger"): Promise<RecordTotals> {
     if (!records.length || records.length > MAX_WEDDING_GUESTS || new Set(records.map((r) => r.id)).size !== records.length) {
       throw new Error("한 번에 1~25개의 서로 다른 기록만 저장할 수 있어요.");
     }
-    if (records.some((r) => !r.id || !r.name.trim() || r.name.trim().length > 50 || r.relation.length > 50 || !isValidRecordDate(r.date) || r.mode !== "received" || r.type !== "축의금" ||
-      !Number.isSafeInteger(r.amount) || r.amount <= 0 || r.amount > 100000000)) {
-      throw new Error("축의금 이름과 금액을 확인해주세요.");
+    const isWeddingLedger = method === "wedding_ledger";
+    const hasInvalidRecord = records.some((record) => (
+      !record.id || !record.name.trim() || record.name.trim().length > (isWeddingLedger ? 50 : 20) ||
+      record.relation.length > 50 || (record.date !== "" && !isValidRecordDate(record.date)) ||
+      !isRecordType(record.type) || (record.mode !== "paid" && record.mode !== "received") ||
+      !Number.isSafeInteger(record.amount) || record.amount <= 0 || record.amount > MAX_RECORD_AMOUNT ||
+      (isWeddingLedger && (!record.date || record.mode !== "received" || record.type !== "축의금"))
+    ));
+    if (hasInvalidRecord) {
+      throw new Error(isWeddingLedger ? "축의금 이름과 금액을 확인해주세요." : "불러온 기록의 이름, 금액, 카테고리와 날짜를 확인해주세요.");
     }
     try {
       checkOnline();

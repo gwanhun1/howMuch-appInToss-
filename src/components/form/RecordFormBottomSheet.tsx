@@ -19,6 +19,8 @@ import { FormAvatar } from "./FormAvatar";
 import { FormTypeSelector } from "./FormTypeSelector";
 import { FormAdditionalInfo } from "./FormAdditionalInfo";
 import { SavedRecordPicker } from "./SavedRecordPicker";
+import { RecordCsvPicker } from "./RecordCsvPicker";
+import type { RecordCsvDraft } from "@/apis/recordCsv";
 
 type IconName = Parameters<typeof Asset.Icon>[0]["name"];
 
@@ -44,6 +46,7 @@ export function RecordFormBottomSheet({
   const editingRecord = useRecordStore((s) => s.editingRecord);
   const setEditingRecord = useRecordStore((s) => s.setEditingRecord);
   const addRecord = useRecordStore((s) => s.addRecord);
+  const addRecords = useRecordStore((s) => s.addRecords);
   const selectedRecordId = useRecordStore((s) => s.selectedRecordId);
   const setCelebrating = useRecordStore((s) => s.setCelebrating);
   const currentMode = useRecordStore((s) => s.currentMode);
@@ -57,6 +60,7 @@ export function RecordFormBottomSheet({
   const [isProfilePickerOpen, setIsProfilePickerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [csvDrafts, setCsvDrafts] = useState<MoneyRecord[]>([]);
 
   // 검증 실패 시 첫 번째 오류 필드로 스크롤/포커스하기 위한 ref
   const nameFieldRef = useRef<HTMLDivElement>(null);
@@ -68,6 +72,10 @@ export function RecordFormBottomSheet({
   const isCreateMode = selectedRecordId === "new";
 
   useEffect(() => {
+    if (!isCreateMode) setCsvDrafts([]);
+  }, [isCreateMode]);
+
+  useEffect(() => {
     if (!confirmingDelete) return;
     const t = setTimeout(() => setConfirmingDelete(false), 3000);
     return () => clearTimeout(t);
@@ -77,6 +85,9 @@ export function RecordFormBottomSheet({
     if (open && record && !editingRecord) {
       setEditingRecord({ ...record });
     }
+  }, [open, record, editingRecord, setEditingRecord]);
+
+  useEffect(() => {
     if (open) {
       const isNewRecord = selectedRecordId === "new";
       setExpanded(isNewRecord || Boolean(record?.relation || record?.date));
@@ -86,7 +97,7 @@ export function RecordFormBottomSheet({
       setExpanded(false);
       setShowValidationError(false);
     }
-  }, [open, record, editingRecord, selectedRecordId, setEditingRecord]);
+  }, [open, record?.relation, record?.date, selectedRecordId]);
 
   useEffect(
     () => () => {
@@ -126,15 +137,49 @@ export function RecordFormBottomSheet({
   const currentRecord = editingRecord || record;
   if (!currentRecord) return null;
 
+  const importedRecords = csvDrafts.map((draft) => draft.id === currentRecord.id ? currentRecord : draft);
+  const handleCsvImport = (rows: RecordCsvDraft[]) => {
+    const state = useRecordStore.getState();
+    const draft = state.editingRecord;
+    if (!state.isRecordFormOpen || state.selectedRecordId !== "new" || draft?.id !== currentRecord.id) return;
+
+    const [first, ...rest] = rows;
+    const firstDraft = { ...draft, ...first };
+    const imported = [firstDraft, ...rest.map((row): MoneyRecord => ({
+      id: crypto.randomUUID(),
+      mode: draft.mode,
+      profileIcon: "icon-face-cap",
+      type: draft.type,
+      relation: "",
+      date: "",
+      ...row,
+    }))];
+    setCsvDrafts(imported);
+    setEditingRecord(firstDraft);
+    setShowValidationError(false);
+    setExpanded(true);
+    openToast(`${imported.length}개 기록을 채웠어요. 내용을 확인해 주세요`);
+  };
+
+  const selectCsvDraft = (id: string) => {
+    const next = importedRecords.find((draft) => draft.id === id);
+    if (!next) return;
+    setCsvDrafts(importedRecords);
+    setEditingRecord(next);
+    setShowValidationError(false);
+    setExpanded(true);
+  };
+
   const isNameInvalid = showValidationError && currentRecord.name.trim() === "";
   const isTypeInvalid = showValidationError && currentRecord.type == null;
   const isAmountInvalid = showValidationError && currentRecord.amount <= 0;
 
   const handlePrefill = (savedRecord: MoneyRecord) => {
+    const type = savedRecord.type ?? currentRecord.type;
     setEditingRecord({
       ...currentRecord,
       name: savedRecord.name,
-      type: savedRecord.type ?? currentRecord.type,
+      type,
       amount: savedRecord.amount,
       relation: savedRecord.relation,
       profileIcon: savedRecord.profileIcon,
@@ -178,11 +223,30 @@ export function RecordFormBottomSheet({
       return;
     }
 
+    const missing = importedRecords.findIndex((draft) => !draft.name.trim() || draft.type == null || draft.amount <= 0);
+    if (missing !== -1) {
+      selectCsvDraft(importedRecords[missing].id);
+      setShowValidationError(true);
+      setIsSubmitting(false);
+      openToast(`${missing + 1}번째 기록을 확인해주세요`);
+      return;
+    }
+
     const recordToSave = { ...currentRecord, name: currentRecord.name.trim() };
     const wasFirst = isCreateMode && records.length === 0;
 
     try {
-      if (isCreateMode) {
+      if (isCreateMode && importedRecords.length > 1) {
+        const recordsToSave = importedRecords.map((draft) => draft.id === recordToSave.id
+          ? recordToSave
+          : {
+            ...draft,
+            name: draft.name.trim(),
+          });
+        await addRecords(recordsToSave, "csv_import");
+        openToast(`${recordsToSave.length}개 기록을 저장했어요`);
+        setCelebrating(true);
+      } else if (isCreateMode) {
         await addRecord(recordToSave);
         openToast(
           wasFirst
@@ -237,7 +301,7 @@ export function RecordFormBottomSheet({
         hasTextField
         cta={isCreateMode ? (
           <BottomSheet.CTA onClick={handleSave} loading={isSubmitting} disabled={isSubmitting}>
-            저장
+            {importedRecords.length > 1 ? `${importedRecords.length}개 기록 저장` : "저장"}
           </BottomSheet.CTA>
         ) : (
           <BottomSheet.DoubleCTA
@@ -320,10 +384,36 @@ export function RecordFormBottomSheet({
               minWidth: 0,
             }}
           >
-            {open && isCreateMode && currentRecord.mode === "received" && records.length > 0 && (
+            {open && isCreateMode && currentRecord.mode === "received" && records.length > 0 && csvDrafts.length === 0 && (
               <List>
                 <SavedRecordPicker records={records} onSelect={handlePrefill} />
               </List>
+            )}
+            {open && isCreateMode && csvDrafts.length <= 1 && (
+              <List>
+                <RecordCsvPicker disabled={isSubmitting} onImport={handleCsvImport} />
+              </List>
+            )}
+            {open && importedRecords.length > 0 && (
+              <div style={{ padding: "8px 20px 12px" }}>
+                <Text typography="t7" color={adaptive.grey700} role="status">
+                  {importedRecords.length}개 기록을 불러왔어요. 내용을 확인하고 수정한 뒤 저장해주세요.
+                </Text>
+                {importedRecords.length > 1 && (
+                  <label style={{ display: "grid", gap: 4, marginTop: 8, fontSize: 14 }}>
+                    확인할 기록
+                    <select value={currentRecord.id} disabled={isSubmitting}
+                      onChange={(event) => selectCsvDraft(event.target.value)}
+                      style={{ width: "100%", minHeight: 44, padding: "8px 12px", border: `1px solid ${adaptive.grey300}`, borderRadius: 8, fontSize: 16 }}>
+                      {importedRecords.map((draft, index) => (
+                        <option key={draft.id} value={draft.id}>
+                          {index + 1}. {draft.name || "이름 없음"} · {draft.amount.toLocaleString()}원
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             )}
             <Spacing size={10} />
             <FormAvatar
@@ -403,14 +493,13 @@ export function RecordFormBottomSheet({
               >
                 <FormAdditionalInfo
                   expanded={expanded}
+                  allowCustomRelation={csvDrafts.length > 0}
                   relation={currentRecord.relation}
                   date={currentRecord.date}
                   onRelationChange={(rel) =>
                     setEditingRecord({ ...currentRecord, relation: rel })
                   }
-                  onDateChange={(val) =>
-                    setEditingRecord({ ...currentRecord, date: val })
-                  }
+                  onDateChange={(date) => setEditingRecord({ ...currentRecord, date })}
                 />
               </div>
             </List>

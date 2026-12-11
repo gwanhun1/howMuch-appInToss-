@@ -3,6 +3,7 @@ import { adaptive } from "@toss/tds-colors";
 
 interface FormAdditionalInfoProps {
   expanded: boolean;
+  allowCustomRelation?: boolean;
   relation: string;
   date: string;
   onRelationChange: (relation: string) => void;
@@ -27,6 +28,7 @@ const getDateBounds = () => {
 
 export function FormAdditionalInfo({
   expanded,
+  allowCustomRelation,
   relation,
   date,
   onRelationChange,
@@ -37,7 +39,7 @@ export function FormAdditionalInfo({
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     // 범위 내 날짜만 허용
-    if (value >= dateBounds.min && value <= dateBounds.max) {
+    if (value === "" || (value >= dateBounds.min && value <= dateBounds.max)) {
       onDateChange(value);
     }
   };
@@ -78,6 +80,10 @@ export function FormAdditionalInfo({
           </div>
           <Spacing size={16} />
         </div>
+        {allowCustomRelation && (
+          <TextField variant="line" label="관계 직접 수정" labelOption="sustain"
+            value={relation} maxLength={50} onChange={(event) => onRelationChange(event.target.value)} />
+        )}
         <TextField
           variant="line"
           label="날짜 (선택)"

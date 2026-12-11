@@ -9,6 +9,17 @@ export const RECORD_CATEGORIES = {
   ALLOWANCE: "용돈",
 } as const;
 
+export const RECORD_TYPES = [
+  RECORD_CATEGORIES.WEDDING,
+  RECORD_CATEGORIES.FUNERAL,
+  RECORD_CATEGORIES.DOL,
+  RECORD_CATEGORIES.ALLOWANCE,
+] as const;
+
+export function isRecordType(value: unknown): value is RecordType {
+  return RECORD_TYPES.some((type) => type === value);
+}
+
 export interface CategoryInfo {
   label: RecordType | "전체";
   color: string;
