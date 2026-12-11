@@ -21,6 +21,8 @@ import { FormAdditionalInfo } from "./FormAdditionalInfo";
 import { SavedRecordPicker } from "./SavedRecordPicker";
 import { RecordCsvPicker } from "./RecordCsvPicker";
 import type { RecordCsvDraft } from "@/apis/recordCsv";
+import { EventReminderOption } from "./EventReminderOption";
+import { canScheduleEventReminder, isEventReminderType } from "../../utils/eventReminder";
 
 type IconName = Parameters<typeof Asset.Icon>[0]["name"];
 
@@ -145,6 +147,9 @@ export function RecordFormBottomSheet({
 
     const [first, ...rest] = rows;
     const firstDraft = { ...draft, ...first };
+    if (draft.eventReminderDate && (firstDraft.date !== draft.date || !isEventReminderType(firstDraft.type))) {
+      firstDraft.eventReminderDate = null;
+    }
     const imported = [firstDraft, ...rest.map((row): MoneyRecord => ({
       id: crypto.randomUUID(),
       mode: draft.mode,
@@ -173,6 +178,11 @@ export function RecordFormBottomSheet({
   const isNameInvalid = showValidationError && currentRecord.name.trim() === "";
   const isTypeInvalid = showValidationError && currentRecord.type == null;
   const isAmountInvalid = showValidationError && currentRecord.amount <= 0;
+  const canEnableReminder = import.meta.env.VITE_EVENT_REMINDERS_ENABLED === "true" &&
+    "ReactNativeWebView" in window &&
+    isEventReminderType(currentRecord.type) &&
+    canScheduleEventReminder(currentRecord.date);
+  const hasReminder = Boolean(currentRecord.eventReminderDate);
 
   const handlePrefill = (savedRecord: MoneyRecord) => {
     const type = savedRecord.type ?? currentRecord.type;
@@ -183,6 +193,7 @@ export function RecordFormBottomSheet({
       amount: savedRecord.amount,
       relation: savedRecord.relation,
       profileIcon: savedRecord.profileIcon,
+      ...(hasReminder && !isEventReminderType(type) ? { eventReminderDate: null } : {}),
     });
     setShowValidationError(false);
     openToast("저장된 내역을 채웠어요. 내용을 확인해 주세요");
@@ -233,6 +244,12 @@ export function RecordFormBottomSheet({
     }
 
     const recordToSave = { ...currentRecord, name: currentRecord.name.trim() };
+    const reminderExpired = recordToSave.eventReminderDate &&
+      recordToSave.eventReminderDate !== record?.eventReminderDate &&
+      !canScheduleEventReminder(recordToSave.date);
+    if (reminderExpired) {
+      recordToSave.eventReminderDate = null;
+    }
     const wasFirst = isCreateMode && records.length === 0;
 
     try {
@@ -242,6 +259,7 @@ export function RecordFormBottomSheet({
           : {
             ...draft,
             name: draft.name.trim(),
+            ...(draft.eventReminderDate && !canScheduleEventReminder(draft.date) ? { eventReminderDate: null } : {}),
           });
         await addRecords(recordsToSave, "csv_import");
         openToast(`${recordsToSave.length}개 기록을 저장했어요`);
@@ -249,14 +267,16 @@ export function RecordFormBottomSheet({
       } else if (isCreateMode) {
         await addRecord(recordToSave);
         openToast(
-          wasFirst
+          reminderExpired
+            ? "신청 시간이 지나 기록만 저장했어요"
+            : wasFirst
             ? `${recordToSave.name}님을 기억해둘게요 ✨`
             : labels.addToast,
         );
         setCelebrating(true);
       } else if (record) {
         await updateRecord(record.id, recordToSave);
-        openToast(labels.editToast);
+        openToast(reminderExpired ? "신청 시간이 지나 기록만 저장했어요" : labels.editToast);
       }
       handleClose();
     } catch (error) {
@@ -444,7 +464,11 @@ export function RecordFormBottomSheet({
                   value={currentRecord.type}
                   onChange={(type) => {
                     if (showValidationError) setShowValidationError(false);
-                    setEditingRecord({ ...currentRecord, type });
+                    setEditingRecord({
+                      ...currentRecord,
+                      type,
+                      ...(!isEventReminderType(type) && hasReminder ? { eventReminderDate: null } : {}),
+                    });
                   }}
                 />
                 {isTypeInvalid && (
@@ -499,8 +523,25 @@ export function RecordFormBottomSheet({
                   onRelationChange={(rel) =>
                     setEditingRecord({ ...currentRecord, relation: rel })
                   }
-                  onDateChange={(date) => setEditingRecord({ ...currentRecord, date })}
+                  onDateChange={(date) => setEditingRecord({
+                    ...currentRecord,
+                    date,
+                    ...(date !== currentRecord.date && hasReminder ? { eventReminderDate: null } : {}),
+                  })}
                 />
+                {open && expanded && (canEnableReminder || hasReminder) && (
+                  <EventReminderOption
+                    key={`${currentRecord.id}:${currentRecord.date}`}
+                    enabled={hasReminder}
+                    canEnable={canEnableReminder}
+                    onChange={(enabled) => {
+                      const draft = useRecordStore.getState().editingRecord;
+                      if (!draft || draft.id !== currentRecord.id || draft.date !== currentRecord.date) return;
+                      if (enabled && (!isEventReminderType(draft.type) || !canScheduleEventReminder(draft.date))) return;
+                      setEditingRecord({ ...draft, eventReminderDate: enabled ? draft.date : null });
+                    }}
+                  />
+                )}
               </div>
             </List>
           </div>

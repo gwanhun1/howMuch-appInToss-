@@ -12,6 +12,7 @@ export interface MoneyRecord {
   amount: number;
   relation: string;
   date: string;
+  eventReminderDate?: string | null;
   isFavorite?: boolean;
   createdAt?: string;
 }
