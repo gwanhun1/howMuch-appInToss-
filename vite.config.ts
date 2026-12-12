@@ -11,5 +11,15 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  // Tesseract loads the language by its fixed filename from langPath.
+  build: {
+    rollupOptions: {
+      output: {
+        assetFileNames: (asset) => asset.name === "kor.traineddata.gz"
+          ? "assets/ocr-[hash]/[name][extname]"
+          : "assets/[name]-[hash][extname]",
+      },
+    },
+  },
   appType: "spa", // 모든 경로를 index.html로 fallback (SPA 라우팅 지원)
 });
