@@ -169,3 +169,26 @@ describe("기록 추가 CSV 불러오기", () => {
     ], "csv_import"));
   });
 });
+
+vi.mock("@/apis/budgetCalculator/readPhoto", () => ({
+  readPhoto: async () => "신랑 김민수\n신부 이지수\n2026년 10월 1일\n축의금 10만원",
+}));
+
+it("안내 사진 인식 결과를 확인한 뒤 이름을 수정해서 보낸 마음으로 저장한다", async () => {
+  const addRecord = vi.fn().mockResolvedValue(undefined);
+  useRecordStore.setState({ currentMode: "paid", addRecord });
+  useRecordStore.getState().startAddingRecord();
+  render(<TDSMobileAITProvider><RecordFormFlow /></TDSMobileAITProvider>);
+  const file = new File(["photo"], "청첩장.jpg", { type: "image/jpeg" });
+  fireEvent.change(await screen.findByLabelText("안내 사진 파일"), { target: { files: [file] } });
+  const apply = await screen.findByText("위 항목만 채우기");
+  expect(useRecordStore.getState().editingRecord?.name).toBe("");
+  fireEvent.click(apply);
+  expect(screen.getByDisplayValue("2026-10-01")).toBeTruthy();
+  expect(addRecord).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByDisplayValue("김민수"), { target: { value: "이지수" } });
+  fireEvent.click(screen.getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(addRecord).toHaveBeenCalledWith(expect.objectContaining({
+    mode: "paid", name: "이지수", type: "축의금", date: "2026-10-01", amount: 100000,
+  })));
+});

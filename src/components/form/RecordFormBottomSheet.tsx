@@ -1,3 +1,4 @@
+import { InvitationPicker } from "./InvitationPicker";
 import { useState, useEffect, useRef } from "react";
 import {
   Asset,
@@ -404,6 +405,17 @@ export function RecordFormBottomSheet({
               minWidth: 0,
             }}
           >
+            {open && isCreateMode && currentRecord.mode === "paid" && !isSubmitting && csvDrafts.length === 0 && (
+              <InvitationPicker key={currentRecord.id} onApply={(fields) => {
+                const next = { ...currentRecord, ...fields };
+                if (hasReminder && (next.date !== currentRecord.date || !isEventReminderType(next.type))) {
+                  next.eventReminderDate = null;
+                }
+                setEditingRecord(next);
+                setExpanded(true);
+                setShowValidationError(false);
+              }} />
+            )}
             {open && isCreateMode && currentRecord.mode === "received" && records.length > 0 && csvDrafts.length === 0 && (
               <List>
                 <SavedRecordPicker records={records} onSelect={handlePrefill} />

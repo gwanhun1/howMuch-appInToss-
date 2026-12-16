@@ -1,3 +1,4 @@
+import { getDateBounds } from "@/utils/dateBounds";
 import { Button, Spacing, Text, TextField } from "@toss/tds-mobile";
 import { adaptive } from "@toss/tds-colors";
 
@@ -11,20 +12,6 @@ interface FormAdditionalInfoProps {
 }
 
 const RELATION_OPTIONS = ["친구", "가족", "지인", "직장", "동료"];
-
-// 날짜 유효 범위: 오늘 기준 ±10년
-const getDateBounds = () => {
-  const today = new Date();
-  const minDate = new Date(today);
-  minDate.setFullYear(today.getFullYear() - 10);
-  const maxDate = new Date(today);
-  maxDate.setFullYear(today.getFullYear() + 10);
-  
-  return {
-    min: minDate.toISOString().split("T")[0],
-    max: maxDate.toISOString().split("T")[0],
-  };
-};
 
 export function FormAdditionalInfo({
   expanded,
