@@ -1,3 +1,5 @@
+import { Camera, Image, ClipboardPaste } from "lucide-react";
+import styles from "./RecordForm.module.css";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@toss/tds-mobile";
 import { parsePaidInvitation } from "@/apis/budgetCalculator/invitation";
@@ -8,6 +10,7 @@ export function InvitationPicker({ onApply }: { onApply: (fields: Fields) => voi
   const task = useRef<AbortController | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
+  const [pasting, setPasting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fields, setFields] = useState<Fields | null>(null);
@@ -24,6 +27,7 @@ export function InvitationPicker({ onApply }: { onApply: (fields: Fields) => voi
     input.value = "";
     if (!file) return;
     setFields(null);
+    setPasting(false);
     if (file.size > 15 * 1024 * 1024) {
       setMessage("15MB 이하의 사진을 선택해 주세요.");
       return;
@@ -55,28 +59,33 @@ export function InvitationPicker({ onApply }: { onApply: (fields: Fields) => voi
     <div style={{ padding: "8px 20px", fontSize: 14 }}>
       <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={e => void scan(e.target)} />
       <input hidden type="file" accept="image/*" aria-label="안내 사진 파일" ref={album} onChange={e => void scan(e.target)} />
-      <div style={{ display: "flex", gap: 8 }}>
-        <Button display="block" variant="weak" disabled={busy} onClick={() => camera.current?.click()}>안내 사진 촬영</Button>
-        <Button display="block" variant="weak" disabled={busy} onClick={() => album.current?.click()}>사진 선택</Button>
+      <div className={styles.sources}>
+        <button disabled={busy} onClick={() => camera.current?.click()}>
+          <Camera aria-hidden />사진 촬영
+        </button>
+        <button disabled={busy} onClick={() => album.current?.click()}>
+          <Image aria-hidden />사진 선택
+        </button>
+        <button disabled={busy} aria-expanded={pasting} onClick={() => {
+          setPasting(!pasting);
+          setFields(null);
+          setMessage("");
+        }}>
+          <ClipboardPaste aria-hidden />문구 붙여넣기
+        </button>
       </div>
-      <p>사진은 이 기기에서만 읽어요.</p>
-      <details>
-        <summary>안내 문구 붙여넣기</summary>
-        <textarea aria-label="안내 문구" disabled={busy} rows={3} maxLength={3000}
-          style={{ width: "100%", boxSizing: "border-box" }}
+      {pasting ? (
+        <textarea aria-label="안내 문구" rows={4} maxLength={3000} className={styles.notice}
+          placeholder="청첩장이나 부고 문구를 붙여넣어 주세요"
           onChange={e => parse(e.target.value)} />
-      </details>
+      ) : <p className={styles.privacy}>안내 사진은 이 기기에서만 읽어요.</p>}
       <div role="status">
         {message}
         {fields && <>
           <p>{[fields.name, fields.type, fields.date, fields.relation,
             fields.amount && fields.amount.toLocaleString("ko-KR") + "원"].filter(Boolean).join(" · ")}</p>
           {!fields.date && <p>날짜를 확인할 수 없어요. 추가 정보에서 확인해 주세요.</p>}
-          <Button display="block" onClick={() => {
-            onApply(fields);
-            setFields(null);
-            setMessage("읽은 항목만 채웠어요. 내용을 확인하고 저장해 주세요.");
-          }}>위 항목만 채우기</Button>
+          <Button display="block" onClick={() => onApply(fields)}>위 항목만 채우기</Button>
         </>}
       </div>
     </div>

@@ -1,6 +1,6 @@
-import { ListRow } from "@toss/tds-mobile";
+import styles from "./RecordForm.module.css";
 import type { RecordType } from "../../types/record";
-import { RECORD_TYPES, CATEGORY_THEMES } from "../../constants/category";
+import { RECORD_TYPES } from "../../constants/category";
 
 interface FormTypeSelectorProps {
   value: RecordType | null;
@@ -9,34 +9,12 @@ interface FormTypeSelectorProps {
 
 export function FormTypeSelector({ value, onChange }: FormTypeSelectorProps) {
   return (
-    <div style={{ padding: "16px 20px" }}>
-      <ListRow.Texts type="1RowTypeB" top="어떤 상황인가요?" />
-      <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" }}>
-        {RECORD_TYPES.map((cat) => {
-          const theme = CATEGORY_THEMES[cat];
-          const isSelected = value === cat;
-          return (
-            <button
-              key={cat}
-              onClick={() => onChange(cat)}
-              style={{
-                padding: "6px 12px",
-                borderRadius: "20px",
-                border: isSelected ? "none" : "1px solid rgba(0, 0, 0, 0.08)",
-                backgroundColor: isSelected ? theme.color : "#fff",
-                color: isSelected ? "#fff" : "#333",
-                fontSize: "14px",
-                fontWeight: isSelected ? 700 : 500,
-                cursor: "pointer",
-                transition: "all 0.2s",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {theme.label}
-            </button>
-          );
-        })}
-      </div>
+    <div className={styles.types} role="group" aria-label="어떤 상황인가요?">
+      {RECORD_TYPES.map(type => (
+        <button key={type} type="button" aria-pressed={value === type} onClick={() => onChange(type)}>
+          {type}
+        </button>
+      ))}
     </div>
   );
 }

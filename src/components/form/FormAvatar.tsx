@@ -14,9 +14,12 @@ export function FormAvatar({ iconName, type, onClick }: FormAvatarProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-      <div
+      <button
+        type="button"
+        aria-label="프로필 아이콘 변경"
         onClick={onClick}
         style={{
+          border: 0, padding: 0, background: "transparent",
           width: 100,
           height: 100,
           borderRadius: "50%",
@@ -29,8 +32,7 @@ export function FormAvatar({ iconName, type, onClick }: FormAvatarProps) {
         }}
       >
         <Asset.Icon name={displayIcon as IconName} frameShape={Asset.frameShape.CleanW100} />
-        <div
-          className="avatar-edit-badge"
+        <span
           style={{
             position: "absolute",
             bottom: 0,
@@ -50,8 +52,8 @@ export function FormAvatar({ iconName, type, onClick }: FormAvatarProps) {
             frameShape={Asset.frameShape.CleanW16}
             style={{ width: 30, height: 30 }}
           />
-        </div>
-      </div>
+        </span>
+      </button>
     </div>
   );
 }

@@ -97,6 +97,7 @@ describe("받은 마음 내역 불러오기", () => {
       </TDSMobileAITProvider>,
     );
 
+    fireEvent.click(await screen.findByText("자동 입력"));
     fireEvent.click(await screen.findByText("저장된 내역 불러오기"));
     expect(screen.queryByText("김민수 · 100,000원")).toBeNull();
     const search = screen.getByPlaceholderText("이름으로 검색");
@@ -113,7 +114,7 @@ describe("받은 마음 내역 불러오기", () => {
       relation: source.relation,
     });
     expect(addRecord).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByPlaceholderText("누구에게?"), { target: { value: "김민수 가족" } });
+    fireEvent.change(screen.getByPlaceholderText("누구에게서?"), { target: { value: "김민수 가족" } });
     fireEvent.click(screen.getByText("100,000원"));
     expect(screen.getByDisplayValue("100000")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "15만" }));
@@ -140,6 +141,7 @@ describe("기록 추가 CSV 불러오기", () => {
     useRecordStore.getState().startAddingRecord();
     render(<TDSMobileAITProvider><RecordFormFlow /></TDSMobileAITProvider>);
 
+    fireEvent.click(await screen.findByText("자동 입력"));
     fireEvent.click(await screen.findByText("CSV 파일로 불러오기"));
     const csv = '\uFEFF이름,금액,카테고리,관계,날짜\r\n김민수,"100,000",축의금,학교 동기,2026-10-01\r\n이지수,50000,조의금,,';
     const bytes = new TextEncoder().encode(csv);
@@ -179,6 +181,7 @@ it("안내 사진 인식 결과를 확인한 뒤 이름을 수정해서 보낸 �
   useRecordStore.setState({ currentMode: "paid", addRecord });
   useRecordStore.getState().startAddingRecord();
   render(<TDSMobileAITProvider><RecordFormFlow /></TDSMobileAITProvider>);
+  fireEvent.click(await screen.findByText("자동 입력"));
   const file = new File(["photo"], "청첩장.jpg", { type: "image/jpeg" });
   fireEvent.change(await screen.findByLabelText("안내 사진 파일"), { target: { files: [file] } });
   const apply = await screen.findByText("위 항목만 채우기");
@@ -191,4 +194,23 @@ it("안내 사진 인식 결과를 확인한 뒤 이름을 수정해서 보낸 �
   await waitFor(() => expect(addRecord).toHaveBeenCalledWith(expect.objectContaining({
     mode: "paid", name: "이지수", type: "축의금", date: "2026-10-01", amount: 100000,
   })));
+});
+
+it("직접 입력을 먼저 보여주고 자동 입력에서 돌아와도 초안을 유지한다", async () => {
+  useRecordStore.setState({ currentMode: "paid" });
+  useRecordStore.getState().startAddingRecord();
+  render(<TDSMobileAITProvider><RecordFormFlow /></TDSMobileAITProvider>);
+  const name = await screen.findByPlaceholderText("누구에게?");
+  expect(screen.queryByText("사진 선택")).toBeNull();
+  expect(screen.queryByText("CSV 파일로 불러오기")).toBeNull();
+  expect(screen.getByText("관계와 날짜").closest("button")?.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.change(name, { target: { value: "민수" } });
+  fireEvent.click(screen.getByText("축의금"));
+  fireEvent.click(screen.getByText("자동 입력"));
+  expect(screen.queryByText("저장")).toBeNull();
+  fireEvent.click(screen.getByLabelText("기록으로 돌아가기"));
+  expect(screen.getByDisplayValue("민수")).toBeTruthy();
+  expect(screen.getByText("축의금").closest("button")?.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByText("금액 입력"));
+  expect(useRecordStore.getState().currentPage).toBe("amountInput");
 });

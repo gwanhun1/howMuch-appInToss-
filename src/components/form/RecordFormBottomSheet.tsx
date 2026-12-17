@@ -1,14 +1,13 @@
+import { ChevronDown, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import styles from "./RecordForm.module.css";
 import { InvitationPicker } from "./InvitationPicker";
 import { useState, useEffect, useRef } from "react";
 import {
   Asset,
   BottomSheet,
   List,
-  ListRow,
   Text,
   Button,
-  Spacing,
-  TextField,
   useToast,
 } from "@toss/tds-mobile";
 import { adaptive } from "@toss/tds-colors";
@@ -58,6 +57,7 @@ export function RecordFormBottomSheet({
   const labels = MODE_LABELS[currentMode];
   const { openToast } = useToast();
 
+  const [importing, setImporting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showValidationError, setShowValidationError] = useState(false);
   const [isProfilePickerOpen, setIsProfilePickerOpen] = useState(false);
@@ -92,10 +92,11 @@ export function RecordFormBottomSheet({
 
   useEffect(() => {
     if (open) {
-      const isNewRecord = selectedRecordId === "new";
-      setExpanded(isNewRecord || Boolean(record?.relation || record?.date));
+      const draft = useRecordStore.getState().editingRecord;
+      setExpanded(Boolean(draft?.relation || draft?.date || draft?.eventReminderDate || record?.relation || record?.date));
     }
     if (!open) {
+      setImporting(false);
       setIsSubmitting(false);
       setExpanded(false);
       setShowValidationError(false);
@@ -160,6 +161,7 @@ export function RecordFormBottomSheet({
       date: "",
       ...row,
     }))];
+    setImporting(false);
     setCsvDrafts(imported);
     setEditingRecord(firstDraft);
     setShowValidationError(false);
@@ -186,6 +188,8 @@ export function RecordFormBottomSheet({
   const hasReminder = Boolean(currentRecord.eventReminderDate);
 
   const handlePrefill = (savedRecord: MoneyRecord) => {
+    setImporting(false);
+    setExpanded(true);
     const type = savedRecord.type ?? currentRecord.type;
     setEditingRecord({
       ...currentRecord,
@@ -219,10 +223,10 @@ export function RecordFormBottomSheet({
         if (currentRecord.name.trim() === "") {
           target = nameFieldRef.current;
           focusInput = true;
-        } else if (currentRecord.type == null) {
-          target = typeFieldRef.current;
         } else if (currentRecord.amount <= 0) {
           target = amountFieldRef.current;
+        } else if (currentRecord.type == null) {
+          target = typeFieldRef.current;
         }
         if (target) {
           target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -317,10 +321,10 @@ export function RecordFormBottomSheet({
     <>
       <BottomSheet
         open={open}
-        onClose={handleClose}
+        onClose={importing ? () => setImporting(false) : handleClose}
         maxHeight="90vh"
         hasTextField
-        cta={isCreateMode ? (
+        cta={importing ? undefined : isCreateMode ? (
           <BottomSheet.CTA onClick={handleSave} loading={isSubmitting} disabled={isSubmitting}>
             {importedRecords.length > 1 ? `${importedRecords.length}개 기록 저장` : "저장"}
           </BottomSheet.CTA>
@@ -347,12 +351,22 @@ export function RecordFormBottomSheet({
               alignItems: "center",
             }}
           >
+            {importing && (
+              <button className={styles.back} aria-label="기록으로 돌아가기" onClick={() => setImporting(false)}>
+                <ChevronLeft aria-hidden size={24} />
+              </button>
+            )}
             <Text typography="t4" fontWeight="bold" style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere", paddingRight: 12 }}>
-              {isCreateMode
-                ? `${currentMode === "paid" ? "보낸 마음" : "받은 마음"} 추가하기`
+              {importing ? "자동 입력" : isCreateMode
+                ? `${currentMode === "paid" ? "보낸 마음" : "받은 마음"} 추가`
                 : `${record?.name || "기록"} 정보 수정`}
             </Text>
-            <button
+            {isCreateMode && !importing && csvDrafts.length <= 1 && (
+              <button className={styles.fill} disabled={isSubmitting} onClick={() => setImporting(true)}>
+                <Sparkles size={16} aria-hidden />자동 입력
+              </button>
+            )}
+            {!importing && <button
               type="button"
               aria-label={
                 currentRecord.isFavorite ? "중요 표시 해제" : "중요 표시"
@@ -388,30 +402,21 @@ export function RecordFormBottomSheet({
                 size={24}
                 color={currentRecord.isFavorite ? undefined : adaptive.grey300}
               />
-            </button>
+            </button>}
           </div>
         }
       >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            minWidth: 0,
-          }}
-        >
-          <div
-            ref={formScrollRef}
-            style={{
-              minWidth: 0,
-            }}
-          >
+        {importing ? (
+          <div className={styles.imports}>
             {open && isCreateMode && currentRecord.mode === "paid" && !isSubmitting && csvDrafts.length === 0 && (
               <InvitationPicker key={currentRecord.id} onApply={(fields) => {
                 const next = { ...currentRecord, ...fields };
                 if (hasReminder && (next.date !== currentRecord.date || !isEventReminderType(next.type))) {
                   next.eventReminderDate = null;
                 }
+                setImporting(false);
                 setEditingRecord(next);
+                openToast("읽은 항목을 채웠어요. 내용을 확인해 주세요");
                 setExpanded(true);
                 setShowValidationError(false);
               }} />
@@ -426,6 +431,9 @@ export function RecordFormBottomSheet({
                 <RecordCsvPicker disabled={isSubmitting} onImport={handleCsvImport} />
               </List>
             )}
+          </div>
+        ) : (
+          <div ref={formScrollRef} className={styles.form}>
             {open && importedRecords.length > 0 && (
               <div style={{ padding: "8px 20px 12px" }}>
                 <Text typography="t7" color={adaptive.grey700} role="status">
@@ -447,30 +455,31 @@ export function RecordFormBottomSheet({
                 )}
               </div>
             )}
-            <Spacing size={10} />
             <FormAvatar
               iconName={currentRecord.profileIcon}
               type={currentRecord.type}
               onClick={() => setIsProfilePickerOpen(true)}
             />
-            <Spacing size={2} />
+            <div ref={nameFieldRef} className={styles.person}>
+              <input
+                aria-label="이름"
+                aria-invalid={isNameInvalid}
+                className={styles.name}
+                value={currentRecord.name}
+                onChange={e => setEditingRecord({ ...currentRecord, name: e.target.value.slice(0, 20) })}
+                placeholder={currentRecord.mode === "paid" ? "누구에게?" : "누구에게서?"}
+                maxLength={20}
+              />
+              {isNameInvalid && <span role="alert">이름을 입력해주세요</span>}
+            </div>
+            <div ref={amountFieldRef} className={styles.money}>
+              <button onClick={onOpenAmountInput} aria-invalid={isAmountInvalid}>
+                {currentRecord.amount > 0 ? currentRecord.amount.toLocaleString("ko-KR") + "원" : "금액 입력"}
+                <ChevronRight size={22} strokeWidth={2.5} aria-hidden />
+              </button>
+              {isAmountInvalid && <span role="alert">금액을 입력해주세요</span>}
+            </div>
             <List>
-              <div ref={nameFieldRef}>
-                <TextField
-                    variant="line"
-                    label="이름"
-                    labelOption="sustain"
-                    value={currentRecord.name}
-                    onChange={(e) => {
-                      const value = e.target.value.slice(0, 20);
-                      setEditingRecord({ ...currentRecord, name: value });
-                    }}
-                    placeholder="누구에게?"
-                    hasError={isNameInvalid}
-                    help={isNameInvalid ? "이름을 입력해주세요" : undefined}
-                    maxLength={20}
-                />
-              </div>
               <div ref={typeFieldRef}>
                 <FormTypeSelector
                   value={currentRecord.type}
@@ -491,42 +500,12 @@ export function RecordFormBottomSheet({
                   </div>
                 )}
               </div>
-              <div ref={amountFieldRef} className="add-card-pulse">
-                <ListRow
-                  contents={<ListRow.Texts type="1RowTypeA" top="금액" />}
-                  right={
-                    currentRecord.amount > 0 ? (
-                      <Text color={adaptive.grey600}>
-                        {currentRecord.amount.toLocaleString()}원
-                      </Text>
-                    ) : (
-                      <Text color={adaptive.grey500}>입력하기</Text>
-                    )
-                  }
-                  onClick={onOpenAmountInput}
-                  arrowType="right"
-                />
-              </div>
-              {isAmountInvalid && (
-                <div style={{ padding: "6px 20px 0" }}>
-                  <Text typography="t7" color={adaptive.red500}>
-                    금액을 입력해주세요
-                  </Text>
-                </div>
-              )}
-              <ListRow
-                contents={
-                  <Text typography="t7" color={adaptive.grey600}>
-                    관계와 날짜 (선택)
-                  </Text>
-                }
-                verticalPadding="small"
-                arrowType={expanded ? "down" : "right"}
-                onClick={handleToggleAdditionalInfo}
-              />
-              <div
-                onTouchMove={expanded ? (e) => e.stopPropagation() : undefined}
-              >
+              <button className={styles.details} aria-expanded={expanded} onClick={handleToggleAdditionalInfo}>
+                관계와 날짜
+                <span>{[currentRecord.relation, currentRecord.date].filter(Boolean).join(" · ") || "선택"}</span>
+                <ChevronDown size={18} aria-hidden />
+              </button>
+              {expanded && <div onTouchMove={e => e.stopPropagation()}>
                 <FormAdditionalInfo
                   expanded={expanded}
                   allowCustomRelation={csvDrafts.length > 0}
@@ -541,7 +520,7 @@ export function RecordFormBottomSheet({
                     ...(date !== currentRecord.date && hasReminder ? { eventReminderDate: null } : {}),
                   })}
                 />
-                {open && expanded && (canEnableReminder || hasReminder) && (
+                {open && (canEnableReminder || hasReminder) && (
                   <EventReminderOption
                     key={`${currentRecord.id}:${currentRecord.date}`}
                     enabled={hasReminder}
@@ -554,10 +533,10 @@ export function RecordFormBottomSheet({
                     }}
                   />
                 )}
-              </div>
+              </div>}
             </List>
           </div>
-        </div>
+        )}
       </BottomSheet>
       <ProfileImageBottomSheet
         open={isProfilePickerOpen}

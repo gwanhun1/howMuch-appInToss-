@@ -22,47 +22,6 @@ body {
 
 /* 커스텀 애니메이션 스타일 */
 
-.add-card-pulse {
-  position: relative;
-  overflow: hidden;
-}
-
-.add-card-pulse::after {
-  content: "";
-  position: absolute;
-  inset: -30%;
-  background: linear-gradient(
-    120deg,
-    rgba(49, 130, 246, 0) 35%,
-    rgba(49, 130, 246, 0.15) 50%,
-    rgba(49, 130, 246, 0) 65%
-  );
-  transform: translateX(-120%);
-  animation: add-card-twinkle 5s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes add-card-twinkle {
-  0% {
-    transform: translateX(-120%);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  40% {
-    transform: translateX(120%);
-    opacity: 0;
-  }
-  100% {
-    transform: translateX(120%);
-    opacity: 0;
-  }
-}
-
 /* 프리미엄 금액 뱃지 스타일 - 은은한 아우라 효과 */
 /* 이 스타일은 TDS Badge 컴포넌트 위에 적용되며, 그라데이션은 브랜드 색상으로 유지 */
 .premium-amount-badge {
@@ -148,19 +107,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .add-card-pulse {
-    animation: none;
-  }
-
-  .add-card-pulse::after {
-    animation: none;
-  }
-
   .premium-amount-badge,
   .coin-item,
   .coin-spinning,
   .upcoming-aura::before,
-  .avatar-edit-badge,
   .swipe-arrow-left,
   .swipe-arrow-right {
     animation: none !important;
@@ -256,23 +206,6 @@ div[class*="Highlight"] > div:first-child {
 div[data-tds-highlight] > div:last-child {
   pointer-events: auto !important;
   z-index: 11010 !important;
-}
-
-/* 프로필 편집 배지 펄스 효과 */
-.avatar-edit-badge {
-  animation: edit-badge-pulse 2s ease-in-out infinite;
-}
-
-@keyframes edit-badge-pulse {
-  0%,
-  100% {
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 2px 8px rgba(49, 130, 246, 0.35);
-    transform: scale(1.1);
-  }
 }
 
 /* 스와이프 힌트 화살표 애니메이션 */

@@ -34,6 +34,7 @@ export function RecordCsvPicker({ disabled, onImport }: Props) {
     setIsReading(true);
     try {
       const bytes = await file.arrayBuffer();
+      if (!fileInput.current) return;
       importText(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     } catch {
       setError("파일을 읽지 못했어요. 엑셀에서 CSV UTF-8 형식으로 저장한 뒤 다시 선택해주세요.");
