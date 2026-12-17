@@ -123,3 +123,13 @@
   .fill svg { display: none; }
   .fill { margin-right: 6px; }
 }
+
+.sheet[data-editing] {
+  top: calc(22px + var(--record-pan, 0px)) !important;
+  bottom: auto !important;
+}
+
+/* 하단 입력칸까지 키보드 위로 스크롤할 여유를 둔다. */
+.sheet[data-editing] :is(.form, .imports) {
+  padding-bottom: 55vh;
+}

@@ -1,3 +1,4 @@
+import { useSheetKeyboard } from "./useSheetKeyboard";
 import { ChevronDown, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import styles from "./RecordForm.module.css";
 import { InvitationPicker } from "./InvitationPicker";
@@ -70,6 +71,7 @@ export function RecordFormBottomSheet({
   const typeFieldRef = useRef<HTMLDivElement>(null);
   const amountFieldRef = useRef<HTMLDivElement>(null);
   const formScrollRef = useRef<HTMLDivElement>(null);
+  useSheetKeyboard(open, styles.sheet);
   const accordionScrollTimerRef = useRef<number | null>(null);
 
   const isCreateMode = selectedRecordId === "new";
@@ -229,10 +231,10 @@ export function RecordFormBottomSheet({
           target = typeFieldRef.current;
         }
         if (target) {
-          target.scrollIntoView({ behavior: "smooth", block: "center" });
+          target.scrollIntoView({ behavior: "smooth", block: "nearest" });
           if (focusInput) {
             const input = target.querySelector("input");
-            input?.focus();
+            input?.focus({ preventScroll: true });
           }
         }
       });
@@ -323,7 +325,7 @@ export function RecordFormBottomSheet({
         open={open}
         onClose={importing ? () => setImporting(false) : handleClose}
         maxHeight="90vh"
-        hasTextField
+        className={styles.sheet}
         cta={importing ? undefined : isCreateMode ? (
           <BottomSheet.CTA onClick={handleSave} loading={isSubmitting} disabled={isSubmitting}>
             {importedRecords.length > 1 ? `${importedRecords.length}개 기록 저장` : "저장"}
@@ -407,7 +409,7 @@ export function RecordFormBottomSheet({
         }
       >
         {importing ? (
-          <div className={styles.imports}>
+          <div ref={formScrollRef} className={styles.imports}>
             {open && isCreateMode && currentRecord.mode === "paid" && !isSubmitting && csvDrafts.length === 0 && (
               <InvitationPicker key={currentRecord.id} onApply={(fields) => {
                 const next = { ...currentRecord, ...fields };
@@ -463,6 +465,7 @@ export function RecordFormBottomSheet({
             <div ref={nameFieldRef} className={styles.person}>
               <input
                 aria-label="이름"
+                enterKeyHint="done"
                 aria-invalid={isNameInvalid}
                 className={styles.name}
                 value={currentRecord.name}
