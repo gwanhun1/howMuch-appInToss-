@@ -34,7 +34,7 @@ export function useSheetKeyboard(open: boolean, sheetClass: string) {
       // TDS는 바깥 고정 레이어와 안쪽 시트에 같은 클래스를 적용한다.
       const sheet = document.querySelector<HTMLElement>(`.${sheetClass}`);
       if (!sheet || !field || !sheet.contains(field) ||
-          !field.matches("textarea, input:not([type=date], [type=file])")) {
+          !field.matches("textarea, input:not([type]), input[type=text], input[type=search], input[type=tel], input[type=email], input[type=url]")) {
         reset();
         return;
       }

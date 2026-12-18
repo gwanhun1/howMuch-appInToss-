@@ -6,11 +6,10 @@ import { parsePaidInvitation } from "@/apis/budgetCalculator/invitation";
 
 type Fields = NonNullable<ReturnType<typeof parsePaidInvitation>>;
 
-export function InvitationPicker({ onApply }: { onApply: (fields: Fields) => void }) {
+export function InvitationPicker({ onApply, onMemo, photos }: { onApply: (fields: Fields) => void; onMemo: () => void; photos: boolean }) {
   const task = useRef<AbortController | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
-  const [pasting, setPasting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [fields, setFields] = useState<Fields | null>(null);
@@ -27,7 +26,6 @@ export function InvitationPicker({ onApply }: { onApply: (fields: Fields) => voi
     input.value = "";
     if (!file) return;
     setFields(null);
-    setPasting(false);
     if (file.size > 15 * 1024 * 1024) {
       setMessage("15MB 이하의 사진을 선택해 주세요.");
       return;
@@ -55,6 +53,13 @@ export function InvitationPicker({ onApply }: { onApply: (fields: Fields) => voi
     }
   }
 
+  const memo = (
+    <button disabled={busy} onClick={onMemo}>
+      <ClipboardPaste aria-hidden />메모 붙여넣기
+    </button>
+  );
+  if (!photos) return <div className={styles.memoOnly}>{memo}</div>;
+
   return (
     <div style={{ padding: "8px 20px", fontSize: 14 }}>
       <input hidden type="file" accept="image/*" capture="environment" ref={camera} onChange={e => void scan(e.target)} />
@@ -66,19 +71,9 @@ export function InvitationPicker({ onApply }: { onApply: (fields: Fields) => voi
         <button disabled={busy} onClick={() => album.current?.click()}>
           <Image aria-hidden />사진 선택
         </button>
-        <button disabled={busy} aria-expanded={pasting} onClick={() => {
-          setPasting(!pasting);
-          setFields(null);
-          setMessage("");
-        }}>
-          <ClipboardPaste aria-hidden />문구 붙여넣기
-        </button>
+        {memo}
       </div>
-      {pasting ? (
-        <textarea aria-label="안내 문구" rows={4} maxLength={3000} className={styles.notice}
-          placeholder="청첩장이나 부고 문구를 붙여넣어 주세요"
-          onChange={e => parse(e.target.value)} />
-      ) : <p className={styles.privacy}>안내 사진은 이 기기에서만 읽어요.</p>}
+      <p className={styles.privacy}>사진과 메모는 이 기기에서만 읽어요.</p>
       <div role="status">
         {message}
         {fields && <>

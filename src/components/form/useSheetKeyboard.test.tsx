@@ -11,6 +11,7 @@ function Sheet() {
         <div className="bottom-sheet--container" data-testid="scroll">
           <input aria-label="이름" />
           <textarea />
+          <input type="checkbox" aria-label="항목 선택" />
           <input type="date" aria-label="날짜" />
         </div>
       </div>
@@ -46,6 +47,8 @@ it("iOS에서 바깥 레이어만 화면 이동량에 맞추고 포커스를 잃
   viewport.height = 368;
   viewport.dispatchEvent(new Event("resize"));
   await waitFor(() => expect(sheet.dataset.editing).toBe("true"));
+  act(() => screen.getByLabelText("항목 선택").focus());
+  await waitFor(() => expect(sheet.dataset.editing).toBeUndefined());
   act(() => screen.getByLabelText("날짜").focus());
   await waitFor(() => expect(sheet.dataset.editing).toBeUndefined());
   expect(sheet.style.getPropertyValue("--record-pan")).toBe("");

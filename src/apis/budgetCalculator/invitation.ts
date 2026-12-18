@@ -31,7 +31,7 @@ export function parseInvitation(text: string) {
   return { name: name ? `${name} ${event}` : event, type, amount };
 }
 
-function readDate(text: string) {
+export function readDate(text: string) {
   const dates = new Set<string>();
   const { min, max } = getDateBounds();
   const pattern = /(?<!\d)(20\d{2})\s*[년./-]\s*(\d{1,2})\s*[월./-]\s*(\d{1,2})(?!\d)/g;

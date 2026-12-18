@@ -1,3 +1,5 @@
+import { MemoPicker } from "./MemoPicker";
+import { parseRecordMemo, type MemoFields } from "@/apis/recordMemo";
 import { useSheetKeyboard } from "./useSheetKeyboard";
 import { ChevronDown, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import styles from "./RecordForm.module.css";
@@ -58,7 +60,9 @@ export function RecordFormBottomSheet({
   const labels = MODE_LABELS[currentMode];
   const { openToast } = useToast();
 
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<boolean | { memo: string }>(false);
+  const memo = typeof importing === "object" ? importing.memo : null;
+  const backToForm = () => setImporting(memo === "");
   const [expanded, setExpanded] = useState(false);
   const [showValidationError, setShowValidationError] = useState(false);
   const [isProfilePickerOpen, setIsProfilePickerOpen] = useState(false);
@@ -72,6 +76,12 @@ export function RecordFormBottomSheet({
   const amountFieldRef = useRef<HTMLDivElement>(null);
   const formScrollRef = useRef<HTMLDivElement>(null);
   useSheetKeyboard(open, styles.sheet);
+  // The same TDS scroll container is reused when switching between import and review.
+  useEffect(() => {
+    if (!open) return;
+    const container = formScrollRef.current?.closest(".bottom-sheet--container");
+    if (container) container.scrollTop = 0;
+  }, [importing, open]);
   const accordionScrollTimerRef = useRef<number | null>(null);
 
   const isCreateMode = selectedRecordId === "new";
@@ -188,6 +198,17 @@ export function RecordFormBottomSheet({
     isEventReminderType(currentRecord.type) &&
     canScheduleEventReminder(currentRecord.date);
   const hasReminder = Boolean(currentRecord.eventReminderDate);
+
+  const applyFields = (fields: MemoFields) => {
+    const next = { ...currentRecord, ...fields };
+    if (hasReminder && (next.date !== currentRecord.date || !isEventReminderType(next.type))) {
+      next.eventReminderDate = null;
+    }
+    setImporting(false);
+    setEditingRecord(next);
+    setExpanded(Boolean(next.date || next.relation));
+    setShowValidationError(false);
+  };
 
   const handlePrefill = (savedRecord: MoneyRecord) => {
     setImporting(false);
@@ -323,7 +344,7 @@ export function RecordFormBottomSheet({
     <>
       <BottomSheet
         open={open}
-        onClose={importing ? () => setImporting(false) : handleClose}
+        onClose={importing ? backToForm : handleClose}
         maxHeight="90vh"
         className={styles.sheet}
         cta={importing ? undefined : isCreateMode ? (
@@ -354,12 +375,12 @@ export function RecordFormBottomSheet({
             }}
           >
             {importing && (
-              <button className={styles.back} aria-label="기록으로 돌아가기" onClick={() => setImporting(false)}>
+              <button className={styles.back} aria-label={memo === "" ? "자동 입력으로 돌아가기" : "기록으로 돌아가기"} onClick={backToForm}>
                 <ChevronLeft aria-hidden size={24} />
               </button>
             )}
             <Text typography="t4" fontWeight="bold" style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere", paddingRight: 12 }}>
-              {importing ? "자동 입력" : isCreateMode
+              {memo !== null ? "메모 붙여넣기" : importing ? "자동 입력" : isCreateMode
                 ? `${currentMode === "paid" ? "보낸 마음" : "받은 마음"} 추가`
                 : `${record?.name || "기록"} 정보 수정`}
             </Text>
@@ -408,20 +429,15 @@ export function RecordFormBottomSheet({
           </div>
         }
       >
-        {importing ? (
+        {memo !== null ? (
           <div ref={formScrollRef} className={styles.imports}>
-            {open && isCreateMode && currentRecord.mode === "paid" && !isSubmitting && csvDrafts.length === 0 && (
-              <InvitationPicker key={currentRecord.id} onApply={(fields) => {
-                const next = { ...currentRecord, ...fields };
-                if (hasReminder && (next.date !== currentRecord.date || !isEventReminderType(next.type))) {
-                  next.eventReminderDate = null;
-                }
-                setImporting(false);
-                setEditingRecord(next);
-                openToast("읽은 항목을 채웠어요. 내용을 확인해 주세요");
-                setExpanded(true);
-                setShowValidationError(false);
-              }} />
+            <MemoPicker initial={memo} onApply={applyFields} />
+          </div>
+        ) : importing ? (
+          <div ref={formScrollRef} className={styles.imports}>
+            {open && isCreateMode && !isSubmitting && csvDrafts.length === 0 && (
+              <InvitationPicker key={currentRecord.id} photos={currentRecord.mode === "paid"}
+                onMemo={() => setImporting({ memo: "" })} onApply={applyFields} />
             )}
             {open && isCreateMode && currentRecord.mode === "received" && records.length > 0 && csvDrafts.length === 0 && (
               <List>
@@ -466,6 +482,18 @@ export function RecordFormBottomSheet({
               <input
                 aria-label="이름"
                 enterKeyHint="done"
+                onPaste={event => {
+                  if (!isCreateMode || csvDrafts.length || isSubmitting) return;
+                  const text = event.clipboardData.getData("text/plain").trim();
+                  const fields = parseRecordMemo(text);
+                  if (!fields.amount && !fields.date) return;
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                  setImporting({ memo: text });
+                }}
+                onKeyDown={event => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                }}
                 aria-invalid={isNameInvalid}
                 className={styles.name}
                 value={currentRecord.name}

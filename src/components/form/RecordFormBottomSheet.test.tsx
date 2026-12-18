@@ -214,3 +214,37 @@ it("직접 입력을 먼저 보여주고 자동 입력에서 돌아와도 초안
   fireEvent.click(screen.getByText("금액 입력"));
   expect(useRecordStore.getState().currentPage).toBe("amountInput");
 });
+
+it("이름 칸에 메모를 붙이면 선택한 값만 채우고 수정한 뒤 저장한다", async () => {
+  const addRecord = vi.fn().mockResolvedValue(undefined);
+  useRecordStore.setState({ currentMode: "paid", addRecord });
+  useRecordStore.getState().startAddingRecord("축의금");
+  const store = useRecordStore.getState();
+  store.setEditingRecord({ ...store.editingRecord!, amount: 50000 });
+  render(<TDSMobileAITProvider><RecordFormFlow /></TDSMobileAITProvider>);
+  const name = await screen.findByPlaceholderText("누구에게?");
+  expect(fireEvent.paste(name, { clipboardData: { getData: () => "김민수" } })).toBe(true);
+  expect(fireEvent.paste(name, { clipboardData: { getData: () => "김민수 10만원 2026.12.18" } })).toBe(false);
+  expect(useRecordStore.getState().editingRecord?.name).toBe("");
+  fireEvent.click(screen.getByRole("checkbox", { name: /금액/ }));
+  fireEvent.click(screen.getByText("2개 항목 채우기"));
+  expect(addRecord).not.toHaveBeenCalled();
+  fireEvent.change(await screen.findByDisplayValue("김민수"), { target: { value: "김민수 형" } });
+  fireEvent.click(screen.getByRole("button", {name: "저장"}));
+  await waitFor(() => expect(addRecord).toHaveBeenCalledWith(expect.objectContaining({
+    name: "김민수 형", amount: 50000, type: "축의금", date: "2026-12-18",
+  })));
+});
+
+it("받은 마음에서도 자동 입력에서 메모를 검토할 수 있다", async () => {
+  useRecordStore.setState({ currentMode: "received", records: [] });
+  useRecordStore.getState().startAddingRecord();
+  render(<TDSMobileAITProvider><RecordFormFlow /></TDSMobileAITProvider>);
+  fireEvent.click(await screen.findByText("자동 입력"));
+  fireEvent.click(screen.getByText("메모 붙여넣기"));
+  fireEvent.change(screen.getByLabelText("기록 메모"), { target: { value: "이지수 5만원 친구 용돈" } });
+  fireEvent.click(screen.getByText("4개 항목 채우기"));
+  expect(useRecordStore.getState().editingRecord).toMatchObject({
+    name: "이지수", amount: 50000, relation: "친구", type: "용돈", mode: "received",
+  });
+});
