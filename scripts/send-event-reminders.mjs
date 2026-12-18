@@ -97,6 +97,9 @@ export async function dispatchReminders(db, { eventDate, send }) {
 
 async function main() {
   const sendEnabled = process.argv.includes("--send");
+  if (!process.env.FIRESTORE_EMULATOR_HOST && process.env.EVENT_REMINDERS_FREE_CONFIRMED !== "true") {
+    throw new Error("Production reminders require EVENT_REMINDERS_FREE_CONFIRMED=true");
+  }
   const { eventDate, hour } = getEventReminderWindow();
   const projectId = process.env.GOOGLE_CLOUD_PROJECT;
   if (!projectId) throw new Error("GOOGLE_CLOUD_PROJECT is required");

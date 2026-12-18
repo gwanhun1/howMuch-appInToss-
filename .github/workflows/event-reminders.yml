@@ -1,0 +1,55 @@
+name: 경조사 전날 알림
+on:
+  schedule:
+    - cron: '0 0 * * *' # 09:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-reminders
+  cancel-in-progress: false
+
+jobs:
+  reminders:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.private == false &&
+      vars.EVENT_REMINDERS_FREE_CONFIRMED == 'true' &&
+      (github.event_name == 'workflow_dispatch' || vars.EVENT_REMINDERS_SEND_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test scripts/check-event-reminders.mjs scripts/check-reminder-dispatch.mjs
+      - name: 대상 조회 또는 예약 발송
+        env:
+          EVENT_REMINDERS_FREE_CONFIRMED: ${{ vars.EVENT_REMINDERS_FREE_CONFIRMED }}
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.REMINDER_GOOGLE_CREDENTIALS_JSON }}
+          MTLS_CERT: ${{ github.event_name == 'schedule' && secrets.TOSS_MTLS_CERT || '' }}
+          MTLS_KEY: ${{ github.event_name == 'schedule' && secrets.TOSS_MTLS_KEY || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          export GOOGLE_APPLICATION_CREDENTIALS="$dir/google.json"
+          printf '%s' "${GOOGLE_CREDENTIALS_JSON:?}" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          set --
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            export TOSS_MTLS_CERT_PATH="$dir/cert.pem" TOSS_MTLS_KEY_PATH="$dir/key.pem"
+            printf '%s' "${MTLS_CERT:?}" > "$TOSS_MTLS_CERT_PATH"
+            printf '%s' "${MTLS_KEY:?}" > "$TOSS_MTLS_KEY_PATH"
+            set -- --send
+          fi
+          unset GOOGLE_CREDENTIALS_JSON MTLS_CERT MTLS_KEY
+          node scripts/send-event-reminders.mjs "$@"
